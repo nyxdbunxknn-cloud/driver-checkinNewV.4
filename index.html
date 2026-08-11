@@ -216,7 +216,7 @@
       </div>
       <div class="field">
         <label>ประเภทสินค้า</label>
-        <input type="text" id="fCargo" placeholder="เช่น เมทานอล,3040" />
+        <input type="text" id="fCargo" placeholder="เช่น สินค้าแช่เย็น" />
       </div>
       <div class="field">
         <label>เลขไมล์ปัจจุบัน (กม.)</label>
@@ -245,6 +245,10 @@
   <section id="screenCheckin" class="hidden">
     <div class="card">
       <h2><span id="ciTitle">สถานะ</span> <span class="badge" id="ciBadge"></span></h2>
+      <div class="field">
+        <label id="placeLabel">ชื่อสถานที่</label>
+        <input type="text" id="ciPlace" placeholder="พิมพ์ชื่อสถานที่เอง" />
+      </div>
       <div id="listContainer"></div>
     </div>
 
@@ -271,8 +275,8 @@
 /* =========================================================
    ตั้งค่าหลัก — แก้ไขตรงนี้ตามการใช้งานจริง
    ========================================================= */
-const LIFF_ID = "2011064674-EKvY2lzs"; // TODO: ใส่ LIFF ID จาก LINE Developers Console
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyO68UXrzDGc2RaMirtHFW2FAlQIehzn_HqZ4vbvLeQnyDtdNEZLh-PfbkIWOQZpWNjgA/exec"; // TODO: ใส่ URL ที่ได้จากการ Deploy Google Apps Script
+const LIFF_ID = "YOUR_LIFF_ID"; // TODO: ใส่ LIFF ID จาก LINE Developers Console
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBU7XbTuoNXka00u5wMoeh6gb_JXdTjw0fgF5dnInC/devc"; // TODO: ใส่ URL ที่ได้จากการ Deploy Google Apps Script
 
 // รายการที่ให้เลือกในแต่ละสถานะ — ผู้ใช้ปรับแก้/เพิ่มเติมเองได้ที่นี่
 const LIST_ITEMS = {
@@ -283,6 +287,14 @@ const LIST_ITEMS = {
 };
 
 const STATUS_ORDER = ["ออกเดินทาง","ถึงคลังรับสินค้า","ถึงสถานที่ปลายทาง","ถึงลานจอด"];
+
+// ข้อความ label + placeholder ของช่องกรอกสถานที่เอง ในแต่ละสถานะ — ผู้ใช้ปรับแก้เองได้ที่นี่
+const PLACE_LABELS = {
+  "ออกเดินทาง": { label: "ชื่อสถานที่ต้นทาง", placeholder: "เช่น บริษัท ต้นทาง จำกัด" },
+  "ถึงคลังรับสินค้า": { label: "ชื่อคลังสินค้า", placeholder: "เช่น คลังสินค้า A จ.สมุทรปราการ" },
+  "ถึงสถานที่ปลายทาง": { label: "ชื่อสถานที่ปลายทาง", placeholder: "เช่น ห้างสรรพสินค้า XYZ สาขา..." },
+  "ถึงลานจอด": { label: "ชื่อลานจอด", placeholder: "เช่น ลานจอดรถบริษัท สาขา..." }
+};
 
 /* ========================================================= */
 
@@ -352,6 +364,11 @@ function openCheckinScreen(){
   $("ciTitle").textContent = currentStatus;
   $("ciBadge").textContent = "ทะเบียนหัว " + $("fHead").value;
   updateTracker(currentStatus);
+
+  const placeInfo = PLACE_LABELS[currentStatus] || { label: "ชื่อสถานที่", placeholder: "พิมพ์ชื่อสถานที่เอง" };
+  $("placeLabel").textContent = placeInfo.label;
+  $("ciPlace").placeholder = placeInfo.placeholder;
+  $("ciPlace").value = "";
 
   // เรนเดอร์รายการให้เลือก
   const container = $("listContainer");
@@ -441,9 +458,11 @@ function applyMileageSuggestion(){
 function checkReadyToConfirm(){
   const hasItem = !!selectedItem;
   const hasMile = !!$("ciMile").value;
-  $("btnConfirm").disabled = !(hasItem && hasMile);
+  const hasPlace = !!$("ciPlace").value.trim();
+  $("btnConfirm").disabled = !(hasItem && hasMile && hasPlace);
 }
 $("ciMile").addEventListener("input", checkReadyToConfirm);
+$("ciPlace").addEventListener("input", checkReadyToConfirm);
 
 $("btnCancel").addEventListener("click", () => {
   $("screenCheckin").classList.add("hidden");
@@ -465,6 +484,7 @@ async function submitCheckin(){
     cargoType: $("fCargo").value.trim(),
     status: currentStatus,
     selectedItem: selectedItem,
+    placeName: $("ciPlace").value.trim(),
     mileage: $("ciMile").value,
     lat: currentGps ? currentGps.lat : "",
     lng: currentGps ? currentGps.lng : ""
@@ -500,7 +520,7 @@ function addHistoryRow(payload){
   const row = document.createElement("div");
   row.style.padding = "8px 0";
   row.style.borderBottom = "1px solid var(--slate-100)";
-  row.innerHTML = `<strong>${payload.status}</strong> — ${payload.selectedItem}<br>
+  row.innerHTML = `<strong>${payload.status}</strong> — ${payload.placeName} (${payload.selectedItem})<br>
     <span style="color:var(--slate-400)">เลขไมล์ ${payload.mileage} กม. · ${new Date().toLocaleTimeString('th-TH')}</span>`;
   box.prepend(row);
 }
